@@ -5,10 +5,12 @@ Widget buildField({
   required String label,
   required IconData icon,
   TextInputType keyboard = TextInputType.text,
+  String? Function(String?)? validator, 
 }) {
   return TextFormField(
     controller: controller,
     keyboardType: keyboard,
+    validator: validator,
     decoration: inputDecoration(label, icon),
   );
 }

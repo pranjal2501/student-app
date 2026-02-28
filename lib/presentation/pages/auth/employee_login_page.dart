@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:student_registration_app/presentation/pages/auth/forgot_password_page.dart';
+import 'package:student_registration_app/presentation/pages/auth/forgot_password.dart';
 
 class EmployeeLoginPage extends StatefulWidget {
   const EmployeeLoginPage({super.key});
@@ -12,30 +12,34 @@ class EmployeeLoginPage extends StatefulWidget {
 class _EmployeeLoginPageState extends State<EmployeeLoginPage> {
   final _formKey = GlobalKey<FormState>();
 
-  final TextEditingController eidController = TextEditingController();
+  final TextEditingController loginController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
 
   bool obscurePassword = true;
 
-  final passwordRegex =
-      RegExp(r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#^()_\-]).{8,}$');
+  bool loginWithEmail = true;
 
-  String? validateEID(String? value) {
+  final orange = Color(0xFFFF6A00);
+
+
+  String? validateLogin(String? value) {
     if (value == null || value.isEmpty) {
-      return "Employee ID cannot be empty";
+      return loginWithEmail
+          ? "Email cannot be empty"
+          : "Mobile number required";
     }
-    if (value.length < 4) {
-      return "EID must be at least 4 characters";
+
+    if (loginWithEmail) {
+      if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w]{2,4}$')
+          .hasMatch(value)) {
+        return "Enter valid email address";
+      }
+    } else {
+      if (!RegExp(r'^\d{10}$').hasMatch(value)) {
+        return "Enter valid 10 digit mobile number";
+      }
     }
-    if (!RegExp(r'^[a-zA-Z0-9]+$').hasMatch(value)) {
-      return "EID must be alphanumeric only";
-    }
-    if (value.contains(" ")) {
-      return "Spaces are not allowed in EID";
-    }
-    if (value.length > 20) {
-      return "EID cannot exceed 20 characters";
-    }
+
     return null;
   }
 
@@ -47,16 +51,16 @@ class _EmployeeLoginPageState extends State<EmployeeLoginPage> {
       return "Password must be at least 8 characters";
     }
     if (!RegExp(r'[A-Z]').hasMatch(value)) {
-      return "Include at least one uppercase letter";
+      return "Include one uppercase letter";
     }
     if (!RegExp(r'[a-z]').hasMatch(value)) {
-      return "Include at least one lowercase letter";
+      return "Include one lowercase letter";
     }
     if (!RegExp(r'\d').hasMatch(value)) {
-      return "Include at least one number";
+      return "Include one number";
     }
     if (!RegExp(r'[@$!%*?&#^()_\-]').hasMatch(value)) {
-      return "Include at least one special symbol";
+      return "Include one special symbol";
     }
     return null;
   }
@@ -74,8 +78,6 @@ class _EmployeeLoginPageState extends State<EmployeeLoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    const orange = Color(0xFFFF6A00);
-
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -87,18 +89,19 @@ class _EmployeeLoginPageState extends State<EmployeeLoginPage> {
               child: Column(
                 children: [
 
+                  /// HEADER
                   Icon(Icons.badge, size: 80, color: orange),
                   const SizedBox(height: 12),
+
                   const Text(
                     "Employee Login",
                     style: TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
-                    ),
+                        fontSize: 26, fontWeight: FontWeight.bold),
                   ),
 
-                  const SizedBox(height: 40),
+                  const SizedBox(height: 35),
 
+                  /// LOGIN CARD
                   Container(
                     padding: const EdgeInsets.all(22),
                     decoration: BoxDecoration(
@@ -106,7 +109,7 @@ class _EmployeeLoginPageState extends State<EmployeeLoginPage> {
                       borderRadius: BorderRadius.circular(18),
                       boxShadow: [
                         BoxShadow(
-                          color: orange.withOpacity(0.2),
+                          color: orange.withOpacity(.2),
                           blurRadius: 20,
                           spreadRadius: 2,
                         )
@@ -114,32 +117,114 @@ class _EmployeeLoginPageState extends State<EmployeeLoginPage> {
                     ),
                     child: Column(
                       children: [
+                        Container(
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade100,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: GestureDetector(
+                                  onTap: () {
+                                    setState(() {
+                                      loginWithEmail = true;
+                                      loginController.clear();
+                                    });
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 12),
+                                    decoration: BoxDecoration(
+                                      color: loginWithEmail
+                                          ? orange
+                                          : Colors.transparent,
+                                      borderRadius:
+                                          BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      "Email",
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: loginWithEmail
+                                            ? Colors.white
+                                            : Colors.black54,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: GestureDetector(
+                                  onTap: () {
+                                    setState(() {
+                                      loginWithEmail = false;
+                                      loginController.clear();
+                                    });
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 12),
+                                    decoration: BoxDecoration(
+                                      color: !loginWithEmail
+                                          ? orange
+                                          : Colors.transparent,
+                                      borderRadius:
+                                          BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      "Mobile",
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: !loginWithEmail
+                                            ? Colors.white
+                                            : Colors.black54,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
 
+                        const SizedBox(height: 20),
                         TextFormField(
-                          controller: eidController,
-                          keyboardType: TextInputType.text,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.allow(
-                                RegExp(r'[a-zA-Z0-9]')),
-                          ],
-                          validator: validateEID,
+                          controller: loginController,
+                          keyboardType: loginWithEmail
+                              ? TextInputType.emailAddress
+                              : TextInputType.phone,
+                          inputFormatters: loginWithEmail
+                              ? []
+                              : [
+                                  FilteringTextInputFormatter.digitsOnly
+                                ],
+                          validator: validateLogin,
                           decoration: InputDecoration(
-                            labelText: "Employee ID",
-                            prefixIcon:
-                                const Icon(Icons.person_outline),
+                            labelText: loginWithEmail
+                                ? "Email Address"
+                                : "Mobile Number",
+                            prefixIcon: Icon(loginWithEmail
+                                ? Icons.email_outlined
+                                : Icons.phone_outlined),
                             focusedBorder: OutlineInputBorder(
                               borderSide:
                                   BorderSide(color: orange, width: 2),
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius:
+                                  BorderRadius.circular(12),
                             ),
                             border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius:
+                                  BorderRadius.circular(12),
                             ),
                           ),
                         ),
 
                         const SizedBox(height: 18),
 
+ 
                         TextFormField(
                           controller: passwordController,
                           obscureText: obscurePassword,
@@ -149,53 +234,50 @@ class _EmployeeLoginPageState extends State<EmployeeLoginPage> {
                             prefixIcon:
                                 const Icon(Icons.lock_outline),
                             suffixIcon: IconButton(
-                              icon: Icon(
-                                obscurePassword
-                                    ? Icons.visibility_off
-                                    : Icons.visibility,
-                              ),
+                              icon: Icon(obscurePassword
+                                  ? Icons.visibility_off
+                                  : Icons.visibility),
                               onPressed: () {
                                 setState(() {
-                                  obscurePassword = !obscurePassword;
+                                  obscurePassword =
+                                      !obscurePassword;
                                 });
                               },
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderSide:
                                   BorderSide(color: orange, width: 2),
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius:
+                                  BorderRadius.circular(12),
                             ),
                             border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius:
+                                  BorderRadius.circular(12),
                             ),
                           ),
                         ),
 
                         const SizedBox(height: 10),
-
-            
                         Align(
                           alignment: Alignment.center,
                           child: GestureDetector(
-                            onTap: () {
-                              // Navigate to forgot password screen
-                              Navigator.push(context,
-                                MaterialPageRoute(builder: (_) => const ForgotPass()));
+                            onTap: (){
+                              Navigator.of(context).push(MaterialPageRoute(
+                                builder: (_)=> const ForgotPass()));
                             },
-                            child: const Text(
+                            child: Text(
                               "Forgot Password?",
                               style: TextStyle(
                                 color: Color(0xFFFF6A00),
-                                fontSize: 14,
                                 fontWeight: FontWeight.w600,
-                                decoration: TextDecoration.underline,
+                                decoration:
+                                    TextDecoration.underline,
                               ),
                             ),
                           ),
                         ),
 
-                        const SizedBox(height: 12),
-
+                        const SizedBox(height: 18),
                         SizedBox(
                           width: double.infinity,
                           height: 50,
@@ -211,10 +293,8 @@ class _EmployeeLoginPageState extends State<EmployeeLoginPage> {
                             child: const Text(
                               "LOGIN",
                               style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold),
                             ),
                           ),
                         ),

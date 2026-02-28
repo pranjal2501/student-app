@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:student_registration_app/presentation/pages/auth/employee_registration_page.dart';
 import 'package:student_registration_app/presentation/pages/landing_page.dart';
 
 void main() {
@@ -13,7 +14,7 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: '',
-      home: LandingPage(),
+      home: EmployeeRegistrationPage(),
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:student_registration_app/presentation/pages/auth/buildfield.dart';
-import 'otp_verification_page.dart';
+import 'package:student_registration_app/presentation/widgets/buildfield.dart';
+import 'package:student_registration_app/presentation/widgets/password_field_widget.dart';
+
 
 class EmployeeRegistrationPage extends StatefulWidget {
   const EmployeeRegistrationPage({super.key});
@@ -12,45 +13,22 @@ class EmployeeRegistrationPage extends StatefulWidget {
 
 class _EmployeeRegistrationPageState
     extends State<EmployeeRegistrationPage> {
+
   final _formKey = GlobalKey<FormState>();
 
-  final fullNameController = TextEditingController();
-  final mobileController = TextEditingController();
+  final firstNameController = TextEditingController();
+  final middleNameController = TextEditingController();
+  final lastNameController = TextEditingController();
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
+  final confirmPasswordController = TextEditingController();
   final designationController = TextEditingController();
-  final qualificationController = TextEditingController();
+  final mobileController = TextEditingController();
 
   String department = "Admin";
   String gender = "Male";
 
   bool otpVerified = false;
-
-  Map<String, String> parseName(String fullName) {
-    List<String> parts = fullName.trim().split(" ");
-
-    String fname = parts.isNotEmpty ? parts.first : "";
-    String lname = parts.length > 1 ? parts.last : "";
-    String mname =
-        parts.length > 2 ? parts.sublist(1, parts.length - 1).join(" ") : "";
-
-    return {
-      "fname": fname,
-      "mname": mname,
-      "lname": lname,
-    };
-  }
-
-  void openOtpPage() async {
-    final result = await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const OTPVerificationPage(),
-      ),
-    );
-
-    if (result == true) {
-      setState(() => otpVerified = true);
-    }
-  }
 
   void register() {
     if (!_formKey.currentState!.validate()) return;
@@ -62,26 +40,21 @@ class _EmployeeRegistrationPageState
       return;
     }
 
-    final parsed = parseName(fullNameController.text);
-
-    debugPrint(parsed.toString());
-
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text("Employee Registered ✅")),
     );
   }
 
- @override
-Widget build(BuildContext context) {
-  const orange = Color(0xFFFF6A00);
-
-  return Scaffold(
-    backgroundColor: Colors.grey.shade100,
-    body: SafeArea(
-      child: SingleChildScrollView(
-        child: Column(
-          children: [
-            Container(
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.grey.shade100,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          child: Center(
+            child: Column(
+              children: [
+                Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(
                   vertical: 40, horizontal: 24),
@@ -114,161 +87,152 @@ Widget build(BuildContext context) {
                 ],
               ),
             ),
-            Transform.translate(
-              offset: const Offset(0, -30),
-              child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 18),
-                padding: const EdgeInsets.all(22),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(22),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(.08),
-                      blurRadius: 20,
-                      offset: const Offset(0, 8),
-                    )
-                  ],
-                ),
-
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    children: [
-                      buildField(
-                        controller: fullNameController,
-                        label: "Full Name",
-                        icon: Icons.person_outline,
-                      ),
-                      const SizedBox(height: 18),
-                      Row(
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 500),
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Expanded(
-                            child: buildField(
-                              controller: mobileController,
-                              label: "Mobile Number",
-                              icon: Icons.phone_outlined,
-                              keyboard:
-                                  TextInputType.phone,
-                            ),
+                            buildField(
+                            controller: firstNameController,
+                            label: "First Name",
+                            icon: Icons.person_outline,
+                            validator: (v) =>
+                                v!.isEmpty ? "First name required" : null,
                           ),
-                          const SizedBox(width: 10),
-                          AnimatedContainer(
-                            duration:
-                                const Duration(milliseconds: 300),
-                            child: ElevatedButton(
-                              onPressed: openOtpPage,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: otpVerified
-                                    ? Colors.green
-                                    : orange,
-                                padding:
-                                    const EdgeInsets.symmetric(
-                                        vertical: 14,
-                                        horizontal: 16),
-                                shape:
-                                    RoundedRectangleBorder(
-                                  borderRadius:
-                                      BorderRadius.circular(12),
-                                ),
-                              ),
-                              child: Text(
-                                otpVerified
-                                    ? "Verified ✓"
-                                    : "Verify",
-                                    style: TextStyle(color: Colors.white),
-                              ),
-                            ),
-                          )
-                        ],
-                      ),
-
-                      const SizedBox(height: 18),
-
-                      buildField(
-                        controller: designationController,
-                        label: "Designation",
-                        icon: Icons.work_outline,
-                      ),
-                      const SizedBox(height: 18),
-                      DropdownButtonFormField(
-                        value: department,
-                        decoration:
-                            inputDecoration("Department",
-                                Icons.apartment),
-                        items: const [
-                          DropdownMenuItem(
-                              value: "Admin",
-                              child: Text("Admin")),
-                          DropdownMenuItem(
-                              value: "Finance",
-                              child: Text("Finance")),
-                        ],
-                        onChanged: (v) =>
-                            setState(() => department = v!),
-                      ),
-
-                      const SizedBox(height: 18),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Wrap(
-                          spacing: 10,
-                          children: ["Male", "Female", "Other"]
-                              .map((g) => ChoiceChip(
+                          const SizedBox(height: 16),
+                          buildField(
+                            controller: middleNameController,
+                            label: "Middle Name",
+                            icon: Icons.person_outline,
+                            validator: (v) =>
+                                v!.isEmpty ? "Middle name required" : null,
+                          ),
+                          const SizedBox(height: 16),
+                          buildField(
+                            controller: lastNameController,
+                            label: "Last Name",
+                            icon: Icons.person_outline,
+                            validator: (v) =>
+                                v!.isEmpty ? "Last name required" : null,
+                          ),
+                          const SizedBox(height: 16),
+                          buildField(
+                            controller: designationController,
+                            label: "Designation",
+                            icon: Icons.work_outline,
+                            validator: (v) =>
+                                v!.isEmpty ? "Designation required" : null,
+                          ),
+                          const SizedBox(height: 16),
+                          DropdownButtonFormField(
+                            value: department,
+                            decoration:
+                                inputDecoration("Department", Icons.apartment),
+                            items: const [
+                              DropdownMenuItem(
+                                  value: "Admin", child: Text("Admin")),
+                              DropdownMenuItem(
+                                  value: "Finance", child: Text("Finance")),
+                            ],
+                            onChanged: (v) =>
+                                setState(() => department = v!),
+                          ),
+                
+                          const SizedBox(height: 16),
+                          Wrap(
+                            spacing: 10,
+                            children: ["Male", "Female", "Other"]
+                                .map(
+                                  (g) => ChoiceChip(
                                     label: Text(g),
                                     selected: gender == g,
                                     selectedColor:
-                                        orange.withOpacity(.2),
+                                        const Color(0xFFFF6A00).withOpacity(.2),
                                     onSelected: (_) =>
-                                        setState(() =>
-                                            gender = g),
-                                  ))
-                              .toList(),
-                        ),
-                      ),
-
-                      const SizedBox(height: 18),
-
-                      buildField(
-                        controller: qualificationController,
-                        label: "Qualification",
-                        icon: Icons.school_outlined,
-                      ),
-
-                      const SizedBox(height: 30),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 55,
-                        child: ElevatedButton(
-                          onPressed: register,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: orange,
-                            elevation: 6,
-                            shape:
-                                RoundedRectangleBorder(
-                              borderRadius:
-                                  BorderRadius.circular(14),
+                                        setState(() => gender = g),
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                
+                          const SizedBox(height: 16),
+                          buildField(
+                            controller: emailController,
+                            label: "Email",
+                            icon: Icons.email_outlined,
+                            keyboard: TextInputType.emailAddress,
+                            validator: (v) {
+                              if (v!.isEmpty) return "Email required";
+                              if (!RegExp(
+                                      r'^[\w-\.]+@([\w-]+\.)+[\w]{2,4}$')
+                                  .hasMatch(v)) {
+                                return "Enter valid email";
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                          buildField(
+                            controller: mobileController,
+                            label: "Mobile Number",
+                            icon: Icons.phone_outlined,
+                            keyboard: TextInputType.phone,
+                            validator: (v) =>
+                                v!.length != 10 ? "Enter valid mobile" : null,
+                          ),
+                
+                          const SizedBox(height: 16),
+                          PasswordField(
+                            controller: passwordController,
+                            label: "Password",
+                          ),
+                
+                          const SizedBox(height: 16),
+                          PasswordField(
+                            controller: confirmPasswordController,
+                            label: "Confirm Password",
+                            validator: (v) {
+                              if (v != passwordController.text) {
+                                return "Passwords do not match";
+                              }
+                              return null;
+                            },
+                          ),
+                
+                          const SizedBox(height: 30),
+                          SizedBox(
+                            height: 55,
+                            child: ElevatedButton(
+                              onPressed: register,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFFF6A00),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                              child: const Text(
+                                "REGISTER",
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ),
                           ),
-                          child: const Text(
-                            "REGISTER",
-                            style: TextStyle(
-                              color: Colors.white,
-                                fontSize: 16,
-                                fontWeight:
-                                    FontWeight.bold),
-                          ),
-                        ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-            )
-          ],
+              ],
+            ),
+          ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 }
