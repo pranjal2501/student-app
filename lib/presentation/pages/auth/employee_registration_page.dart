@@ -1,18 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:student_registration_app/presentation/widgets/buildfield.dart';
 import 'package:student_registration_app/presentation/widgets/password_field_widget.dart';
+import 'package:student_registration_app/services/api_service.dart';
 
 
 class EmployeeRegistrationPage extends StatefulWidget {
   const EmployeeRegistrationPage({super.key});
 
   @override
-  State<EmployeeRegistrationPage> createState() =>
-      _EmployeeRegistrationPageState();
+  State<EmployeeRegistrationPage> createState() => _EmployeeRegistrationPageState();
 }
 
-class _EmployeeRegistrationPageState
-    extends State<EmployeeRegistrationPage> {
+class _EmployeeRegistrationPageState extends State<EmployeeRegistrationPage> {
 
   final _formKey = GlobalKey<FormState>();
 
@@ -30,20 +29,35 @@ class _EmployeeRegistrationPageState
 
   bool otpVerified = false;
 
-  void register() {
-    if (!_formKey.currentState!.validate()) return;
+    // EMPLOYEE REGISTRATION 
+Future<void> register() async {
+  if (!_formKey.currentState!.validate()) return;
 
-    if (!otpVerified) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please verify OTP first")),
-      );
-      return;
-    }
+  final body = {
+    "fname": firstNameController.text.trim(),
+    "mname": middleNameController.text.trim(),
+    "lname": lastNameController.text.trim(),
+    "designation": designationController.text.trim(),
+    "dept_id": "67c1234567890abcdef12345",
+    "gender": gender,
+    "qualification": "B.Tech Computer Science",
+    "email": emailController.text.trim(),
+    "mobileNo": mobileController.text.trim(),
+    "password": passwordController.text.trim(),
+  };
 
+  bool success =await APIService.submitEmployeeRegistration(body);
+
+  if (success) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Employee Registered ✅")),
+      const SnackBar(content: Text("Employee Registered Successfully ✅")),
+    );
+  } else {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Registration Failed ❌")),
     );
   }
+}
 
   @override
   Widget build(BuildContext context) {

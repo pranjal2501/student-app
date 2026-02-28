@@ -1,18 +1,175 @@
+// fees details
+
 import 'dart:math';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:student_registration_app/presentation/pages/dashboard_page.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:pdf/pdf.dart'; // <-- Fixed import for PdfPageFormat
+import 'package:printing/printing.dart';
 import '../../services/api_service.dart';
+import 'dashboard_page.dart';
 
+/// PAYMENT RECEIPT PAGE
+class PaymentReceiptPage extends StatelessWidget {
+  final String studentId;
+  final String receiptNumber;
+  final String transactionId;
+  final double total;
+  final double paid;
+  final double remaining;
+  final String paymentMode;
+  final DateTime paymentDate;
+  final DateTime dueDate;
+
+  const PaymentReceiptPage({
+    super.key,
+    required this.studentId,
+    required this.receiptNumber,
+    required this.transactionId,
+    required this.total,
+    required this.paid,
+    required this.remaining,
+    required this.paymentMode,
+    required this.paymentDate,
+    required this.dueDate,
+  });
+
+  /// Generate PDF in memory
+  Future<Uint8List> generatePdf() async {
+    final pdf = pw.Document();
+
+    pdf.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        build: (pw.Context context) {
+          return pw.Padding(
+            padding: const pw.EdgeInsets.all(20),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(
+                  "Payment Receipt",
+                  style: pw.TextStyle(
+                      fontSize: 24, fontWeight: pw.FontWeight.bold),
+                ),
+                pw.SizedBox(height: 20),
+                pw.Text("Receipt Number: $receiptNumber"),
+                pw.Text("Transaction ID: $transactionId"),
+                pw.Text("Student ID: $studentId"),
+                pw.Text("Payment Mode: $paymentMode"),
+                pw.Text("Total Amount: ₹${total.toStringAsFixed(2)}"),
+                pw.Text("Paid Amount: ₹${paid.toStringAsFixed(2)}"),
+                pw.Text("Remaining Amount: ₹${remaining.toStringAsFixed(2)}"),
+                pw.Text(
+                    "Payment Date: ${DateFormat('dd-MM-yyyy').format(paymentDate)}"),
+                pw.Text(
+                    "Next Due Date: ${DateFormat('dd-MM-yyyy').format(dueDate)}"),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+
+    return pdf.save();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.only(top: 35, bottom: 10),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFFFF8C00), Color(0xFFFFB74D)],
+              ),
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Positioned(
+                  left: 0,
+                  child: IconButton(
+                    icon: const Icon(Icons.arrow_back, color: Colors.white),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ),
+                const Text(
+                  "Payment Receipt",
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text("Student ID: $studentId"),
+                  Text("Receipt No: $receiptNumber"),
+                  Text("Transaction ID: $transactionId"),
+                  Text("Payment Mode: $paymentMode"),
+                  Text("Total Amount: ₹${total.toStringAsFixed(2)}"),
+                  Text("Paid Amount: ₹${paid.toStringAsFixed(2)}"),
+                  Text("Remaining Amount: ₹${remaining.toStringAsFixed(2)}"),
+                  Text(
+                      "Payment Date: ${DateFormat('dd-MM-yyyy').format(paymentDate)}"),
+                  Text(
+                      "Next Due Date: ${DateFormat('dd-MM-yyyy').format(dueDate)}"),
+                  const SizedBox(height: 30),
+                  Center(
+                    child: ElevatedButton(
+                      onPressed: () async {
+                        final pdfData = await generatePdf();
+                        debugPrint(
+                            "PDF Generated, bytes length: ${pdfData.length}");
+
+                        // Preview PDF using Printing package
+                        await Printing.layoutPdf(
+                          onLayout: (format) async => pdfData,
+                        );
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.orange,
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 15, horizontal: 30),
+                      ),
+                      child: const Text(
+                        "Generate PDF Receipt",
+                        style: TextStyle(color: Colors.white, fontSize: 16),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// FEES DETAILS PAGE
 class FeesDetailsPage extends StatefulWidget {
   final String studentId;
-final String registrationNo;
+  final String registrationNo;
 
-const FeesDetailsPage({
-  super.key,
-  required this.studentId,
-  required this.registrationNo,
-});
+  const FeesDetailsPage({
+    super.key,
+    required this.studentId,
+    required this.registrationNo,
+  });
 
   @override
   State<FeesDetailsPage> createState() => _FeesDetailsPageState();
@@ -21,15 +178,9 @@ const FeesDetailsPage({
 class _FeesDetailsPageState extends State<FeesDetailsPage> {
   final _formKey = GlobalKey<FormState>();
 
-  /// payment modes (must match backend enum EXACTLY)
-  final List<String> paymentModes = ["CASH", "UPI", "CARD", "NET_BANKING"];
-
-  String paymentMode = "CASH";
-
-  /// fetched studentId
-  // String studentId = "";
-
-  bool loadingStudent = true;
+  List<String> paymentModes = [];
+  String? paymentMode;
+  bool loadingPaymentModes = true;
 
   final totalAmountController = TextEditingController();
   final discountController = TextEditingController();
@@ -43,91 +194,51 @@ class _FeesDetailsPageState extends State<FeesDetailsPage> {
   String transactionId = "";
   String receiptNumber = "";
 
-  /// FETCH STUDENT ID FROM REGISTRATION NO
-  // Future<void> fetchStudentId() async {
-  //   try {
-  //     print("RegistrationNo received: ${widget.registrationNo}");
-
-  //     final url =
-  //         "https://registrationapp-aupr.onrender.com/api/registration/registration/${widget.registrationNo}";
-
-  //     print("Calling URL: $url");
-
-  //     final response = await http.get(Uri.parse(url));
-
-  //     print("Status: ${response.statusCode}");
-  //     print("Body: ${response.body}");
-
-  //     if (response.statusCode == 200) {
-  //       final json = jsonDecode(response.body);
-
-  //       if (json["success"] == true &&
-  //           json["data"] != null &&
-  //           json["data"].isNotEmpty) {
-  //         studentId = json["data"][0]["_id"];
-
-  //         print("StudentId fetched successfully: $studentId");
-  //       } else {
-  //         print("Student not found in API");
-  //       }
-  //     } else {
-  //       print("API call failed");
-  //     }
-  //   } catch (e) {
-  //     print("ERROR fetching studentId: $e");
-  //   }
-
-  //   setState(() {
-  //     loadingStudent = false;
-  //   });
-  // }
-
-  /// generate transaction id
-  String generateTransactionId() {
-    final random = Random();
-    return "TXN${DateTime.now().millisecondsSinceEpoch}${random.nextInt(999)}";
+  @override
+  void initState() {
+    super.initState();
+    transactionId = generateTransactionId();
+    receiptNumber = generateReceiptNo();
+    fetchPaymentModes();
   }
 
-  /// generate receipt number
+  Future<void> fetchPaymentModes() async {
+    final modes = await APIService.getPaymentModes();
+    setState(() {
+      paymentModes = modes;
+      if (modes.isNotEmpty) paymentMode = modes.first;
+      loadingPaymentModes = false;
+    });
+  }
+
+  String generateTransactionId() =>
+      "TXN${DateTime.now().millisecondsSinceEpoch}${Random().nextInt(999)}";
+
   String generateReceiptNo() {
     final date = DateFormat("yyyyMMdd").format(DateTime.now());
     final random = Random().nextInt(999).toString().padLeft(3, "0");
     return "RCPT$date-$random";
   }
 
-  /// calculate final price
   void calculateFinalPrice() {
     double total = double.tryParse(totalAmountController.text) ?? 0;
-
     double discountPercent = double.tryParse(discountController.text) ?? 0;
-
-    double discountAmount = total * discountPercent / 100;
-
-    double finalPrice = total - discountAmount;
-
+    double finalPrice = total - (total * discountPercent / 100);
     finalPriceController.text = finalPrice.toStringAsFixed(2);
-
     calculateInstallment();
   }
 
-  /// calculate installment
   void calculateInstallment() {
     double finalPrice = double.tryParse(finalPriceController.text) ?? 0;
-
     int installments = int.tryParse(installmentController.text) ?? 0;
-
     if (installments > 0) {
       double paid = finalPrice / installments;
-
       double remaining = finalPrice - paid;
-
       paidAmountController.text = paid.toStringAsFixed(2);
-
       remainingAmountController.text = remaining.toStringAsFixed(2);
     }
   }
 
-  /// date picker
   Future<void> selectPaymentDate() async {
     final picked = await showDatePicker(
       context: context,
@@ -135,144 +246,89 @@ class _FeesDetailsPageState extends State<FeesDetailsPage> {
       firstDate: DateTime(2023),
       lastDate: DateTime(2100),
     );
-
     if (picked != null) {
       paymentDateController.text = DateFormat('dd-MM-yyyy').format(picked);
-
-      dueDateController.text = DateFormat(
-        'dd-MM-yyyy',
-      ).format(picked.add(const Duration(days: 30)));
+      dueDateController.text =
+          DateFormat('dd-MM-yyyy').format(picked.add(const Duration(days: 30)));
     }
   }
 
-  /// convert to ISO
   String toISO(String date) {
     final parts = date.split("-");
-
     return "${parts[2]}-${parts[1]}-${parts[0]}T00:00:00.000Z";
   }
 
-  Widget field(
-    String label,
-    IconData icon,
-    TextEditingController controller, {
-
-    bool readOnly = false,
-    Function(String)? onChanged,
-    VoidCallback? onTap,
-    TextInputType type = TextInputType.text,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 15),
-
-      child: TextFormField(
-        controller: controller,
-        readOnly: readOnly,
-        keyboardType: type,
-        onChanged: onChanged,
-        onTap: onTap,
-
-        validator: (v) => v == null || v.isEmpty ? "Enter $label" : null,
-
-        decoration: InputDecoration(
-          labelText: label,
-
-          prefixIcon: Icon(icon, color: Colors.orange),
-
-          filled: true,
-
-          fillColor: Colors.grey.shade100,
-
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-
-            borderSide: BorderSide.none,
-          ),
-
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-
-            borderSide: const BorderSide(color: Colors.orange),
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  void initState() {
-    super.initState();
-
-    print("INIT registrationNo: ${widget.registrationNo}");
-
-    transactionId = generateTransactionId();
-
-    receiptNumber = generateReceiptNo();
-
-    // studentId = widget.studentId;
-  }
-
-  /// SUBMIT
   Future<void> submitFees() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate() || paymentMode == null) return;
 
-    // if (studentId.isEmpty) {
-    //   ScaffoldMessenger.of(
-    //     context,
-    //   ).showSnackBar(const SnackBar(content: Text("Student not loaded")));
-
-    //   return;
-    // }
-
-    Map<String, dynamic> body = {
+    final body = {
       "studentId": widget.studentId,
-
       "employeeId": 101,
-
       "remainingAmount": double.parse(remainingAmountController.text),
-
       "installmentNo": int.parse(installmentController.text),
-
       "paidAmount": double.parse(paidAmountController.text),
-
       "actualFees": double.parse(totalAmountController.text),
-
       "discount": double.parse(discountController.text),
-
       "discountPercentage": double.parse(discountController.text),
-
       "finalSellingPrice": double.parse(finalPriceController.text),
-
       "total": double.parse(finalPriceController.text),
-
       "statementDate": toISO(paymentDateController.text),
-
       "dueDate": toISO(dueDateController.text),
-
       "currentDate": DateTime.now().toIso8601String(),
-
       "modeOfPayment": paymentMode,
-
       "transactionId": transactionId,
-
       "receiptNumber": receiptNumber,
     };
 
-    print("Submitting body:");
-    print(body);
+    final success = await APIService.submitFees(body);
 
-    bool success = await APIService.submitFees(body);
-
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(success ? "Fees Saved" : "Failed")));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(success ? "Fees Saved" : "Failed")),
+    );
 
     if (success) {
-      Navigator.pushReplacement(
+      Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => DashboardPage()),
+        MaterialPageRoute(
+          builder: (_) => PaymentReceiptPage(
+            studentId: widget.studentId,
+            receiptNumber: receiptNumber,
+            transactionId: transactionId,
+            total: double.parse(finalPriceController.text),
+            paid: double.parse(paidAmountController.text),
+            remaining: double.parse(remainingAmountController.text),
+            paymentMode: paymentMode!,
+            paymentDate:
+                DateFormat('dd-MM-yyyy').parse(paymentDateController.text),
+            dueDate: DateFormat('dd-MM-yyyy').parse(dueDateController.text),
+          ),
+        ),
       );
     }
+  }
+
+  Widget field(String label, IconData icon, TextEditingController controller,
+      {TextInputType type = TextInputType.text,
+      bool readOnly = false,
+      Function(String)? onChanged,
+      VoidCallback? onTap}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 15),
+      child: TextFormField(
+        controller: controller,
+        keyboardType: type,
+        readOnly: readOnly,
+        onChanged: onChanged,
+        onTap: onTap,
+        validator: (value) =>
+            (value == null || value.isEmpty) ? "Required" : null,
+        decoration: InputDecoration(
+          labelText: label,
+          prefixIcon: Icon(icon, color: Colors.orange),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      ),
+    );
   }
 
   @override
@@ -282,125 +338,66 @@ class _FeesDetailsPageState extends State<FeesDetailsPage> {
         title: const Text("Fees Entry", style: TextStyle(color: Colors.white)),
         backgroundColor: Colors.orange,
       ),
-
       body: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-
-              child: Form(
-                key: _formKey,
-
-                child: Column(
-                  children: [
-                    /// debug visible
-                    Text(
-                      "StudentId: ${widget.studentId}",
-                      style: const TextStyle(color: Colors.grey),
-                    ),
-
-                    const SizedBox(height: 10),
-
-                    field(
-                      "Total Fees",
-                      Icons.money,
-                      totalAmountController,
-                      type: TextInputType.number,
-                      onChanged: (_) => calculateFinalPrice(),
-                    ),
-
-                    field(
-                      "Discount %",
-                      Icons.percent,
-                      discountController,
-                      type: TextInputType.number,
-                      onChanged: (_) => calculateFinalPrice(),
-                    ),
-
-                    field(
-                      "Final Selling Price",
-                      Icons.sell,
-                      finalPriceController,
-                      readOnly: true,
-                    ),
-
-                    field(
-                      "Installments",
-                      Icons.format_list_numbered,
-                      installmentController,
-                      type: TextInputType.number,
-                      onChanged: (_) => calculateInstallment(),
-                    ),
-
-                    field(
-                      "Paid Amount",
-                      Icons.payments,
-                      paidAmountController,
-                      readOnly: true,
-                    ),
-
-                    field(
-                      "Remaining Amount",
-                      Icons.calculate,
-                      remainingAmountController,
-                      readOnly: true,
-                    ),
-
-                    field(
-                      "Payment Date",
-                      Icons.calendar_today,
-                      paymentDateController,
-                      readOnly: true,
-                      onTap: selectPaymentDate,
-                    ),
-
-                    field(
-                      "Due Date",
-                      Icons.event,
-                      dueDateController,
-                      readOnly: true,
-                    ),
-
-                    DropdownButtonFormField<String>(
+        padding: const EdgeInsets.all(20),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              Text("StudentId: ${widget.studentId}",
+                  style: const TextStyle(color: Colors.grey)),
+              const SizedBox(height: 10),
+              field("Total Fees", Icons.money, totalAmountController,
+                  type: TextInputType.number,
+                  onChanged: (_) => calculateFinalPrice()),
+              field("Discount %", Icons.percent, discountController,
+                  type: TextInputType.number,
+                  onChanged: (_) => calculateFinalPrice()),
+              field("Final Selling Price", Icons.sell, finalPriceController,
+                  readOnly: true),
+              field("Installments", Icons.format_list_numbered,
+                  installmentController,
+                  type: TextInputType.number,
+                  onChanged: (_) => calculateInstallment()),
+              field("Paid Amount", Icons.payments, paidAmountController,
+                  readOnly: true),
+              field("Remaining Amount", Icons.calculate, remainingAmountController,
+                  readOnly: true),
+              field("Payment Date", Icons.calendar_today, paymentDateController,
+                  readOnly: true, onTap: selectPaymentDate),
+              field("Due Date", Icons.event, dueDateController, readOnly: true),
+              const SizedBox(height: 15),
+              loadingPaymentModes
+                  ? const CircularProgressIndicator()
+                  : DropdownButtonFormField<String>(
                       value: paymentMode,
-
                       decoration: const InputDecoration(
                         labelText: "Payment Mode",
                         prefixIcon: Icon(Icons.payment, color: Colors.orange),
+                        border: OutlineInputBorder(),
                       ),
-
                       items: paymentModes
-                          .map(
-                            (mode) => DropdownMenuItem(
-                              value: mode,
-                              child: Text(mode),
-                            ),
-                          )
+                          .map((mode) => DropdownMenuItem(
+                                value: mode,
+                                child: Text(mode),
+                              ))
                           .toList(),
-
                       onChanged: (value) {
                         setState(() {
-                          paymentMode = value!;
+                          paymentMode = value;
                         });
                       },
                     ),
-
-                    const SizedBox(height: 20),
-
-                    ElevatedButton(
-                      onPressed: submitFees,
-
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.orange,
-                      ),
-
-                      child: const Text(
-                        "SAVE",
-                        style: TextStyle(color: Colors.white),
-                      ),
-                    ),
-                  ],
-                ),
+              const SizedBox(height: 20),
+              ElevatedButton(
+                onPressed: submitFees,
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
+                child: const Text("SAVE", style: TextStyle(color: Colors.white)),
               ),
-            ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:student_registration_app/presentation/pages/enquiry_page.dart';
+import 'package:student_registration_app/presentation/widgets/appbar.dart';
 import '../../services/api_service.dart';
 import 'student_details_page.dart';
 
 class DashboardPage extends StatefulWidget {
-  const DashboardPage({super.key});
+   DashboardPage({super.key});
+
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
@@ -13,6 +15,7 @@ class DashboardPage extends StatefulWidget {
 class _DashboardPageState extends State<DashboardPage> {
   List<Map<String, dynamic>> students = [];
   bool loading = true;
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
@@ -23,6 +26,8 @@ class _DashboardPageState extends State<DashboardPage> {
   Future<void> loadStudents() async {
     final registrations = await APIService.getRegistrations();
     final enquiries = await APIService.getEnquiries();
+
+  
 
     /// merge enquiry into registration using eid or courseId
     for (var reg in registrations) {
@@ -40,31 +45,46 @@ class _DashboardPageState extends State<DashboardPage> {
     });
   }
 
+Future<void> searchByRegistrationNo() async {
+    final regNo = _searchController.text.trim();
+    if (regNo.isEmpty) return;
+
+    setState(() => loading = true);
+
+    final result =
+        await APIService.getStudentByRegistrationNo(regNo);
+
+    if (result != null) {
+      Map<String, dynamic> studentData;
+
+      if (result.containsKey("data")) {
+        studentData = result["data"];
+      } else {
+        studentData = result;
+      }
+
+      setState(() {
+        students = [studentData];
+        loading = false;
+      });
+    } else {
+      setState(() {
+        students = [];
+        loading = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Student not found")),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
 
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(68),
-        child: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Color(0xFFFF8C00), Color(0xFFFFB74D)],
-            ),
-          ),
-          child: AppBar(
-            title: Text(
-              "Student Details",
-              style: TextStyle(color: Colors.white),
-            ),
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            centerTitle: true,
-            automaticallyImplyLeading: false,
-          ),
-        ),
-      ),
+      appBar: customAppBar(context, title: "Dashboard"),
 
       body: loading
           ? const Center(child: CircularProgressIndicator())

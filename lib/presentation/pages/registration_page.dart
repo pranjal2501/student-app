@@ -26,7 +26,7 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
   late TextEditingController qualificationController;
   late TextEditingController courseController;
   late TextEditingController locationController;
-  late TextEditingController employeeIdController;
+  //late TextEditingController employeeIdController;
 
   // editable controllers
   final parentNameController = TextEditingController();
@@ -75,7 +75,7 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
 
       "requiredLocation": locationController.text,
 
-      "eid": "69a02a00b0d5d73310e8cbe9",
+      /*"eid": "69a2bda33f143fae5cd4a1df",*/
 
       "gender": widget.enquiryData["gender"],
 
@@ -142,9 +142,9 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
       text: widget.enquiryData["requiredLocation"],
     );
 
-    employeeIdController = TextEditingController(
+    /*employeeIdController = TextEditingController(
       text: widget.enquiryData["eid"],
-    );
+    );*/
   }
 
   @override
@@ -158,7 +158,7 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
     qualificationController.dispose();
     courseController.dispose();
     locationController.dispose();
-    employeeIdController.dispose();
+    //employeeIdController.dispose();
 
     parentNameController.dispose();
     parentContactController.dispose();
@@ -377,7 +377,7 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
                       true,
                       requiredValidator,
                     ),
-
+/*
                     buildField(
                       "Employee ID",
                       Icons.badge,
@@ -385,7 +385,7 @@ class _StudentRegistrationPageState extends State<StudentRegistrationPage> {
                       true,
                       requiredValidator,
                     ),
-
+*/
                     buildDOBField(),
 
                     buildField(

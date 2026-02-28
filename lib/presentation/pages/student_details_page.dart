@@ -111,6 +111,7 @@
 //   }
 // }
 import 'package:flutter/material.dart';
+import 'package:student_registration_app/presentation/widgets/appbar.dart';
 import '../../services/api_service.dart';
 
 class StudentDetailsPage extends StatefulWidget {
@@ -184,25 +185,7 @@ class _StudentDetailsPageState extends State<StudentDetailsPage> {
     final student = widget.student;
 
     return Scaffold(
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(60),
-        child: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Color(0xFFFF8C00), Color(0xFFFFB74D)],
-            ),
-          ),
-          child: AppBar(
-            title: Text(
-              "Student Details",
-              style: TextStyle(color: Colors.white),
-            ),
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            iconTheme: IconThemeData(color: Colors.white),
-          ),
-        ),
-      ),
+      appBar:customAppBar(context, title: "Student Details"),
 
       body: loading
           ? const Center(child: CircularProgressIndicator())

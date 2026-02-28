@@ -42,8 +42,6 @@ class LandingPage extends StatelessWidget {
               ),
             ),
           ),
-
-          /// Floating circle decoration (bottom)
           Positioned(
             bottom: -100,
             left: -60,

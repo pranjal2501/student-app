@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
+import 'package:student_registration_app/services/session_manager.dart';
 
 class APIService {
   static const baseUrl = "https://registrationapp-aupr.onrender.com/api";
@@ -25,6 +26,69 @@ class APIService {
     }
   }
 
+  static Future<bool> submitEnquiry(
+    Map<String, dynamic> body) async {
+  try {
+
+    final eid = await SessionManager.getEmployeeId();
+
+    if (eid == null) {
+      debugPrint("Employee ID not found");
+      return false;
+    }
+
+    body["eid"] = eid; 
+
+    final response = await http.post(
+      Uri.parse("$baseUrl/enquiries"),
+      headers: {"Content-Type": "application/json"},
+      body: jsonEncode(body),
+    );
+
+    return response.statusCode == 200 ||
+        response.statusCode == 201;
+
+  } catch (e) {
+    debugPrint(e.toString());
+    return false;
+  }
+}
+
+static Future<bool> submitRegistration(
+    Map<String, dynamic> body) async {
+
+  try {
+
+    final eid = await SessionManager.getEmployeeId();
+
+    if (eid == null) {
+      debugPrint("Employee ID missing");
+      return false;
+    }
+
+    body["eid"] = eid; 
+
+    final response = await http.post(
+      Uri.parse("$baseUrl/registration"),
+      headers: {"Content-Type": "application/json"},
+      body: jsonEncode(body),
+    );
+
+    print(response.body);
+
+    return response.statusCode == 200 ||
+        response.statusCode == 201;
+
+  } catch (e) {
+    debugPrint(e.toString());
+    return false;
+  }
+}
+
+
+
+
+/*
   static Future<bool> submitEnquiry(Map<String, dynamic> body) async {
     try {
       final response = await http.post(
@@ -43,8 +107,8 @@ class APIService {
       // debugPrint("Error: $e");
       return false;
     }
-  }
-
+  }*/
+/*
   static Future<bool> submitRegistration(Map<String, dynamic> body) async {
     try {
       final response = await http.post(
@@ -60,7 +124,7 @@ class APIService {
       debugPrint(e.toString());
       return false;
     }
-  }
+  }*/
 
   static Future<List<Map<String, dynamic>>?> getCourses() async {
     try {
@@ -133,10 +197,12 @@ class APIService {
     }
   }
 
-  static Future<List<String>> getPaymentModes() async {
+  //api service of payment selection
+
+static Future<List<String>> getPaymentModes() async {
     try {
       final response = await http.get(
-        Uri.parse("$baseUrl/api/fees/payment-modes"),
+        Uri.parse("$baseUrl/fees/payment-modes"),
       );
 
       if (response.statusCode == 200) {
@@ -191,4 +257,82 @@ class APIService {
 
     return null;
   }
+
+  static Future<Map<String, dynamic>> employeeLogin(Map<String,dynamic> body) async {
+    try {
+      final res = await http.post(Uri.parse("$baseUrl/login"),
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode(body),
+      );
+      debugPrint("LOGIN RESPONSE: ${res.body}");
+      final decoded = jsonDecode(res.body);
+
+      if (res.statusCode == 200 || res.statusCode == 201) {
+        return {
+          "success": decoded["success"] ?? true,
+          "message": decoded["message"],
+          "data": decoded["data"],
+        };
+      }
+      return {
+        "success": false,
+        "message": decoded["message"] ?? "Login failed",
+        "data": null,
+      };
+
+    } catch (e) {
+      debugPrint("LOGIN ERROR: $e");
+      //can comment out 
+      return {
+        "success": false,
+        "message": "Something went wrong",
+        "data": null,
+      };
+    }
+  }
+  
+  static Future<bool> submitEmployeeRegistration(
+      Map<String, dynamic> body) async {
+    try {
+      final response = await http.post(
+        Uri.parse("https://registrationapp-aupr.onrender.com/api/empReg"),
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode(body),
+      );
+
+      debugPrint("Employee Reg Response: ${response.body}");
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return true;
+      } else {
+        debugPrint(
+            "Employee Registration Failed: ${response.statusCode}");
+        return false;
+      }
+    } catch (e) {
+      debugPrint("Employee Registration Error: $e");
+      return false;
+    }
+  }
+static Future<Map<String, dynamic>?> 
+    getStudentByRegistrationNo(String registrationNo) async {
+  try {
+    final response = await http.get(
+      Uri.parse(
+          "https://registrationapp-aupr.onrender.com/api/registration/registration/$registrationNo"),
+    );
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body);
+    } else {
+      return null;
+    }
+  } catch (e) {
+    debugPrint("Search Error: $e");
+    return null;
+  }
 }
+
+
+}
+

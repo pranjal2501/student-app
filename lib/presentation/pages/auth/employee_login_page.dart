@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:student_registration_app/presentation/pages/auth/forgot_password.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:student_registration_app/presentation/pages/dashboard_page.dart';
+import 'package:student_registration_app/services/api_service.dart';
+import 'package:student_registration_app/services/session_manager.dart';
 
 class EmployeeLoginPage extends StatefulWidget {
   const EmployeeLoginPage({super.key});
@@ -16,11 +19,10 @@ class _EmployeeLoginPageState extends State<EmployeeLoginPage> {
   final TextEditingController passwordController = TextEditingController();
 
   bool obscurePassword = true;
-
   bool loginWithEmail = true;
+  bool _isLoading = false;
 
-  final orange = Color(0xFFFF6A00);
-
+  static const Color primaryColor = Color(0xFFFF6A00);
 
   String? validateLogin(String? value) {
     if (value == null || value.isEmpty) {
@@ -30,8 +32,7 @@ class _EmployeeLoginPageState extends State<EmployeeLoginPage> {
     }
 
     if (loginWithEmail) {
-      if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w]{2,4}$')
-          .hasMatch(value)) {
+      if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w]{2,4}$').hasMatch(value)) {
         return "Enter valid email address";
       }
     } else {
@@ -39,47 +40,86 @@ class _EmployeeLoginPageState extends State<EmployeeLoginPage> {
         return "Enter valid 10 digit mobile number";
       }
     }
-
     return null;
   }
 
   String? validatePassword(String? value) {
-    if (value == null || value.isEmpty) {
-      return "Password cannot be empty";
-    }
-    if (value.length < 8) {
-      return "Password must be at least 8 characters";
-    }
-    if (!RegExp(r'[A-Z]').hasMatch(value)) {
-      return "Include one uppercase letter";
-    }
-    if (!RegExp(r'[a-z]').hasMatch(value)) {
-      return "Include one lowercase letter";
-    }
-    if (!RegExp(r'\d').hasMatch(value)) {
-      return "Include one number";
-    }
-    if (!RegExp(r'[@$!%*?&#^()_\-]').hasMatch(value)) {
-      return "Include one special symbol";
-    }
-    return null;
+  if (value == null || value.isEmpty) {
+    return "Password cannot be empty";
   }
+  final passwordRegex = RegExp(
+    r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#^()_\-])[A-Za-z\d@$!%*?&#^()_\-]{8,}$',
+  );
+  if (!passwordRegex.hasMatch(value)) {
+    return "Password must be 8+ chars with uppercase, lowercase, number & special symbol";
+  }
+  return null;
+}
 
-  void login() {
-    if (_formKey.currentState!.validate()) {
+  Future<void> login() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isLoading = true);
+
+    final input = loginController.text.trim();
+    final password = passwordController.text.trim();
+
+    Map<String, dynamic> body = {
+      "password": password,
+    };
+    if (loginWithEmail) {
+      body["email"] = input;
+    } else {
+      body["mobileNo"] = input;
+    }
+
+    final result = await APIService.employeeLogin(body);
+
+    setState(() => _isLoading = false);
+
+    if (!mounted) return;
+
+    if (result["success"] == true) {
+      //save the session 
+      await SessionManager.saveUser(result["data"]);
+      final prefs = await SharedPreferences.getInstance();
+
+      await prefs.setString("employeeId", result["data"]["_id"]);
+      await prefs.setString("fname", result["data"]["fname"]);
+
+      //print in terminal
+      debugPrint("Saved Employee ID: ${prefs.getString("employeeId")}");
+      debugPrint("Saved Name: ${prefs.getString("fname")}");
+
+      //UI related snackbar
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Login Successful ✅"),
-          behavior: SnackBarBehavior.floating,
+        SnackBar(
+          content: Text(result["message"] ?? "Login Successful"),
+          backgroundColor: Colors.green,
+        ),
+      );
+      Navigator.pushReplacement(context,
+         MaterialPageRoute(builder: (_) => DashboardPage()));
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result["message"] ?? "Login Failed"),
+          backgroundColor: Colors.red,
         ),
       );
     }
   }
 
   @override
+  void dispose() {
+    loginController.dispose();
+    passwordController.dispose();
+    super.dispose();
+  }
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Colors.grey.shade100,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -88,20 +128,16 @@ class _EmployeeLoginPageState extends State<EmployeeLoginPage> {
               key: _formKey,
               child: Column(
                 children: [
-
-                  /// HEADER
-                  Icon(Icons.badge, size: 80, color: orange),
+                  const Icon(Icons.badge,
+                      size: 80, color: primaryColor),
                   const SizedBox(height: 12),
 
                   const Text(
                     "Employee Login",
-                    style: TextStyle(
-                        fontSize: 26, fontWeight: FontWeight.bold),
+                    style:
+                        TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
                   ),
-
                   const SizedBox(height: 35),
-
-                  /// LOGIN CARD
                   Container(
                     padding: const EdgeInsets.all(22),
                     decoration: BoxDecoration(
@@ -109,7 +145,7 @@ class _EmployeeLoginPageState extends State<EmployeeLoginPage> {
                       borderRadius: BorderRadius.circular(18),
                       boxShadow: [
                         BoxShadow(
-                          color: orange.withOpacity(.2),
+                          color: primaryColor.withAlpha(40),
                           blurRadius: 20,
                           spreadRadius: 2,
                         )
@@ -119,73 +155,15 @@ class _EmployeeLoginPageState extends State<EmployeeLoginPage> {
                       children: [
                         Container(
                           decoration: BoxDecoration(
-                            color: Colors.grey.shade100,
+                            color: Colors.grey.shade200,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Row(
                             children: [
-                              Expanded(
-                                child: GestureDetector(
-                                  onTap: () {
-                                    setState(() {
-                                      loginWithEmail = true;
-                                      loginController.clear();
-                                    });
-                                  },
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        vertical: 12),
-                                    decoration: BoxDecoration(
-                                      color: loginWithEmail
-                                          ? orange
-                                          : Colors.transparent,
-                                      borderRadius:
-                                          BorderRadius.circular(12),
-                                    ),
-                                    child: Text(
-                                      "Email",
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: loginWithEmail
-                                            ? Colors.white
-                                            : Colors.black54,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Expanded(
-                                child: GestureDetector(
-                                  onTap: () {
-                                    setState(() {
-                                      loginWithEmail = false;
-                                      loginController.clear();
-                                    });
-                                  },
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        vertical: 12),
-                                    decoration: BoxDecoration(
-                                      color: !loginWithEmail
-                                          ? orange
-                                          : Colors.transparent,
-                                      borderRadius:
-                                          BorderRadius.circular(12),
-                                    ),
-                                    child: Text(
-                                      "Mobile",
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: !loginWithEmail
-                                            ? Colors.white
-                                            : Colors.black54,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
+                              _buildLoginTypeButton(
+                                  title: "Email", isEmail: true),
+                              _buildLoginTypeButton(
+                                  title: "Mobile", isEmail: false),
                             ],
                           ),
                         ),
@@ -209,22 +187,14 @@ class _EmployeeLoginPageState extends State<EmployeeLoginPage> {
                             prefixIcon: Icon(loginWithEmail
                                 ? Icons.email_outlined
                                 : Icons.phone_outlined),
-                            focusedBorder: OutlineInputBorder(
-                              borderSide:
-                                  BorderSide(color: orange, width: 2),
-                              borderRadius:
-                                  BorderRadius.circular(12),
-                            ),
                             border: OutlineInputBorder(
-                              borderRadius:
-                                  BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(12),
                             ),
                           ),
                         ),
 
                         const SizedBox(height: 18),
 
- 
                         TextFormField(
                           controller: passwordController,
                           obscureText: obscurePassword,
@@ -239,63 +209,41 @@ class _EmployeeLoginPageState extends State<EmployeeLoginPage> {
                                   : Icons.visibility),
                               onPressed: () {
                                 setState(() {
-                                  obscurePassword =
-                                      !obscurePassword;
+                                  obscurePassword = !obscurePassword;
                                 });
                               },
                             ),
-                            focusedBorder: OutlineInputBorder(
-                              borderSide:
-                                  BorderSide(color: orange, width: 2),
-                              borderRadius:
-                                  BorderRadius.circular(12),
-                            ),
                             border: OutlineInputBorder(
-                              borderRadius:
-                                  BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(12),
                             ),
                           ),
                         ),
 
-                        const SizedBox(height: 10),
-                        Align(
-                          alignment: Alignment.center,
-                          child: GestureDetector(
-                            onTap: (){
-                              Navigator.of(context).push(MaterialPageRoute(
-                                builder: (_)=> const ForgotPass()));
-                            },
-                            child: Text(
-                              "Forgot Password?",
-                              style: TextStyle(
-                                color: Color(0xFFFF6A00),
-                                fontWeight: FontWeight.w600,
-                                decoration:
-                                    TextDecoration.underline,
-                              ),
-                            ),
-                          ),
-                        ),
+                        const SizedBox(height: 25),
 
-                        const SizedBox(height: 18),
+                        /// LOGIN BUTTON
                         SizedBox(
                           width: double.infinity,
                           height: 50,
                           child: ElevatedButton(
-                            onPressed: login,
+                            onPressed: _isLoading ? null : login,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: orange,
+                              backgroundColor: primaryColor,
                               shape: RoundedRectangleBorder(
                                 borderRadius:
                                     BorderRadius.circular(12),
                               ),
                             ),
-                            child: const Text(
-                              "LOGIN",
-                              style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold),
-                            ),
+                            child: _isLoading
+                                ? const CircularProgressIndicator(
+                                    color: Colors.white,
+                                  )
+                                : const Text(
+                                    "LOGIN",
+                                    style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold),
+                                  ),
                           ),
                         ),
                       ],
@@ -303,6 +251,37 @@ class _EmployeeLoginPageState extends State<EmployeeLoginPage> {
                   ),
                 ],
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+  Widget _buildLoginTypeButton(
+      {required String title, required bool isEmail}) {
+    final bool selected =
+        (isEmail && loginWithEmail) || (!isEmail && !loginWithEmail);
+
+    return Expanded(
+      child: GestureDetector(
+        onTap: () {
+          setState(() {
+            loginWithEmail = isEmail;
+            loginController.clear();
+          });
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            color: selected ? primaryColor : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            title,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: selected ? Colors.white : Colors.black54,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),
